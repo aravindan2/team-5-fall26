@@ -185,9 +185,7 @@ class Toolbox:
             limit = max(1, min(int(limit), MAX_SEARCH_RESULTS))
         except (TypeError, ValueError):
             limit = DEFAULT_SEARCH_RESULTS
-        events = filter_events(
-            Event.objects.listed().filter(status=Event.Status.UPCOMING), filters
-        )
+        events = filter_events(Event.objects.upcoming(), filters)
         query = str(query or "").strip()
         if query:
             matches = search_events(events, query)
