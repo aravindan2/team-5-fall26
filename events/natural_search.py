@@ -227,8 +227,8 @@ def natural_search_url(request, past=False):
     if "asked" in request.GET:
         # A resolved prompt must not be interpreted again after the redirect.
         return None
-    status = Event.Status.DONE if past else Event.Status.UPCOMING
-    if Event.objects.listed().filter(status=status, title__iexact=prompt).exists():
+    listed = Event.objects.archived() if past else Event.objects.upcoming()
+    if listed.filter(title__iexact=prompt).exists():
         # Typing an event's full title should find that event, not be turned
         # into a category search that leaves it out (#241).
         return None
@@ -254,7 +254,7 @@ def natural_search_url(request, past=False):
         filters["date_from"] = today
     broader = any_word_query(keywords)
     if broader:
-        events = filter_events(Event.objects.listed().filter(status=status), filters)
+        events = filter_events(listed, filters)
         if not search_events(events, keywords).exists():
             keywords = broader
     params = [("q", keywords)] if keywords else []

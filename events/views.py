@@ -1004,9 +1004,7 @@ class LandingView(TemplateView):
 
         if self.request.user.is_authenticated:
             # Recently completed events, newest first.
-            archived = self.with_registration(
-                Event.objects.listed().filter(status=Event.Status.DONE)
-            ).order_by(
+            archived = self.with_registration(Event.objects.archived()).order_by(
                 F("start_time").desc(nulls_last=True),
                 "-end_time",
                 "-title",
@@ -1019,7 +1017,7 @@ class LandingView(TemplateView):
 class EventSearchMixin:
     """Share search, filtering, and pagination behavior across event lists."""
 
-    event_status = None
+    archived = False
     default_ordering = ()
     empty_without_filters = False
     clear_filters_url_name = None
@@ -1051,7 +1049,9 @@ class EventSearchMixin:
         else:
             self.filter_form = form
 
-        base_queryset = Event.objects.listed().filter(status=self.event_status)
+        base_queryset = (
+            Event.objects.archived() if self.archived else Event.objects.upcoming()
+        )
 
         events = filter_events(base_queryset, filters)
 
@@ -1111,7 +1111,7 @@ class ArchivedEventsView(
     context_object_name = "events"
     paginate_by = ARCHIVED_EVENT_PAGE_SIZE
 
-    event_status = Event.Status.DONE
+    archived = True
 
     default_ordering = (
         F("start_time").desc(nulls_last=True),
@@ -1154,8 +1154,6 @@ class SearchView(EventSearchMixin, ListView):
     template_name = "events/search.html"
     context_object_name = "events"
     paginate_by = SEARCH_PAGE_SIZE
-
-    event_status = Event.Status.UPCOMING
 
     default_ordering = (
         F("start_time").asc(nulls_last=True),

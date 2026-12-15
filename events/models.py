@@ -34,14 +34,34 @@ class EventQuerySet(models.QuerySet):
     def upcoming(self):
         """Listed events still upcoming or under way, soonest first.
 
-        The hourly sync marks events done once they end, so an event that
-        has started but not finished still counts as upcoming here.
+        An event that has started but not finished still counts as upcoming.
+        One that is over does not, even before the hourly sync marks it done.
         """
         return (
             self.listed()
-            .filter(status=Event.Status.UPCOMING)
+            .filter(not_ended_q(), status=Event.Status.UPCOMING)
             .order_by(F("start_time").asc(nulls_last=True), "end_time", "title")
         )
+
+    def archived(self):
+        """Listed events that are over, including any the sync has yet to mark."""
+        return self.listed().filter(
+            Q(status=Event.Status.DONE)
+            | (Q(status=Event.Status.UPCOMING) & ~not_ended_q())
+        )
+
+
+def not_ended_q():
+    """Match events whose time is not over yet, like ``Event.has_ended``.
+
+    An event ends at its end time, or, without one, once the day it starts has
+    passed in New York. Events without any times never end by themselves.
+    """
+    start_of_today = datetime.combine(nyc_today(), time.min, tzinfo=NYC_TIMEZONE)
+    return Q(end_time__gte=timezone.now()) | Q(
+        Q(start_time__isnull=True) | Q(start_time__gte=start_of_today),
+        end_time__isnull=True,
+    )
 
 
 class Event(models.Model):
